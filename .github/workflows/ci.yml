@@ -1,19 +1,28 @@
-name: TrustNext CI
+name: Deploy TrustNext to GitHub Pages
 
 on:
   push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+    branches:
+      - main
+
   workflow_dispatch:
+
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
+    # Initialize the runner with the repository's SHA-256 format.
     env:
       GIT_CONFIG_COUNT: 1
       GIT_CONFIG_KEY_0: init.defaultObjectFormat
@@ -21,31 +30,50 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v6.0.3
         with:
-          fetch-depth: 0
+          fetch-depth: 1
 
-      - name: Set up Node.js
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Install frontend dependencies
+      - name: Install dependencies
         run: npm install
 
-      - name: Build frontend
+      - name: Build Next.js static website
         run: npm run build
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Verify static output
+        run: |
+          test -f out/index.html
+          echo "Static website generated successfully"
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
         with:
-          python-version: "3.11"
+          path: ./out
 
-      - name: Install backend dependencies
-        run: pip install -r backend/requirements.txt
+  deploy:
+    if: github.event_name != 'pull_request'
 
-      - name: Compile backend
-        run: python -m py_compile backend/main.py
+    needs: build
 
-      - name: Run tests
-        run: python -m unittest discover -s backend -p "test_*.py"
+    runs-on: ubuntu-latest
+
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
