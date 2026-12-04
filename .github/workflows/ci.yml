@@ -4,24 +4,34 @@ on:
   push:
     branches:
       - main
+
   pull_request:
     branches:
       - main
 
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   build:
-    name: Build and Validate TrustNext
+    name: Build and Test TrustNext
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
+        with:
+          # Fetch the branch instead of relying only on the event commit SHA.
+          ref: ${{ github.event.pull_request.head.ref || 'main' }}
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          fetch-depth: 0
 
-      # Frontend setup
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: "22"
 
       - name: Install frontend dependencies
         run: npm install
@@ -29,14 +39,16 @@ jobs:
       - name: Build Next.js frontend
         run: npm run build
 
-      # Python backend setup
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      - name: Install Python dependencies
-        run: pip install -r backend/requirements.txt
+      - name: Install backend dependencies
+        run: python -m pip install -r backend/requirements.txt
 
-      - name: Validate Python backend
+      - name: Compile Python backend
         run: python -m py_compile backend/main.py
+
+      - name: Run detection tests
+        run: python -m unittest discover -s backend -p "test_*.py"
