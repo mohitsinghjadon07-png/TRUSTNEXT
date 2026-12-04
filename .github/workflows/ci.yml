@@ -1,3 +1,4 @@
+
 name: TrustNext CI
 
 on:
@@ -20,14 +21,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # SHA-256 repository support
       - name: Checkout repository
-        uses: actions/checkout@v5
-        with:
-          # Fetch the branch instead of relying only on the event commit SHA.
-          ref: ${{ github.event.pull_request.head.ref || 'main' }}
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          fetch-depth: 0
+        uses: actions/checkout@v6.0.3
 
+      # Frontend
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -36,9 +34,10 @@ jobs:
       - name: Install frontend dependencies
         run: npm install
 
-      - name: Build Next.js frontend
+      - name: Build frontend
         run: npm run build
 
+      # Backend
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
